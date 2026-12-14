@@ -1,47 +1,29 @@
 # Machine Learning Security Lab
 
-How reliably can a neural network recognize traffic signs, and what happens when the data it relies on changes?
+## 01 — Preparing the traffic sign dataset
 
-I'm building a traffic sign classifier in PyTorch. Once I have a baseline, I'll use it to measure changes in model behavior and map each experiment to the [OWASP Machine Learning Security Top 10](https://owasp.org/www-project-machine-learning-security-top-10/).
+I explored 26,640 images from the German Traffic Sign Recognition Benchmark (GTSRB) competition training archive. Two features of the data shaped how I prepared the baseline. The same sign appears in multiple frames, and some sign classes appear far more often than others.
 
-**Data preparation is complete.** Next I'll build and train the first convolutional neural network (CNN).
+<img src="images/training-samples.png" alt="25 labeled traffic signs photographed at different distances and in different lighting" width="640">
 
-## Preparing the baseline
+### Keeping related frames together
 
-[Open the notebook with code and results](notebooks/01_baseline.ipynb)
+A sequence of photos of the same physical sign is called a *track*. Splitting individual photos at random could put nearly identical frames in both training and validation, making performance on unfamiliar signs look better than it is.
 
-The German Traffic Sign Recognition Benchmark (GTSRB) contains 43 sign classes. These 25 training images show how much the lighting, distance and viewing angle can vary.
+I split the data by track and verified that **no track appeared in both sets**. I kept the official test set separate.
 
-<img src="images/training-samples.png" alt="Grid of 25 labeled traffic sign photographs from the training archive" width="640">
+| Split | Images | Tracks |
+| --- | ---: | ---: |
+| Training | 21,300 | 710 |
+| Validation | 5,340 | 178 |
+| Official test | 12,630 | — |
 
-### Keeping related images together
+### Class balance and image size
 
-Several frames can show the same physical sign. If neighboring frames landed in different splits, the model could get credit for recognizing a sign it had already seen. I kept each sequence of frames (a track) together and checked that **zero tracks overlap** between training and validation.
+Across the 43 classes, the most common sign had **10 times as many images** as the least common one. Overall accuracy can hide poor performance on rare signs because those examples contribute less to the score.
 
-| Split | Images | Tracks | Purpose |
-| --- | ---: | ---: | --- |
-| Training | 21,300 | 710 | Learn the model weights |
-| Validation | 5,340 | 178 | Compare model settings |
-| Official test | 12,630 | — | Measure final performance |
+<img src="images/class-distribution.png" alt="Image counts for all 43 traffic sign classes, sorted by frequency" width="720">
 
-This run uses the 26,640-image competition training archive downloaded by Torchvision 0.25.0. The official test set is separate.
+The [original images varied in size](images/original-dimensions.png). I resized each to 32 × 32 pixels and used only the training split to calculate the values for normalizing the red, green and blue channels.
 
-### What the model will see
-
-I resized the [original images](images/original-dimensions.png) to 32 × 32 pixels and calculated the RGB normalization values from the training split alone. Each full batch contains 32 images.
-
-The [most common class](images/class-distribution.png) has ten times as many images as the least common one. Alongside overall accuracy, I'll check recall for each class to see which signs the model misses.
-
-## Run the notebook
-
-From the project root in Windows PowerShell with Python 3.11 installed, run the following commands. The first notebook run downloads GTSRB into `data/`.
-
-```powershell
-$lab = "$env:LOCALAPPDATA\MLLab\ml-security"
-py -3.11 -m venv $lab
-& "$lab\Scripts\python.exe" -m pip install -r requirements.txt
-& "$lab\Scripts\python.exe" -m ipykernel install --user --name ml-security --display-name "ML Security Lab"
-& "$lab\Scripts\python.exe" -m jupyter lab notebooks/01_baseline.ipynb
-```
-
-Select **ML Security Lab** and run the cells in order. The last cell checks batch shapes and split sizes. The [lock file](requirements-lock.txt) records the Windows CPU environment used for this run.
+[View the baseline notebook ↗](notebooks/01_baseline.ipynb)
