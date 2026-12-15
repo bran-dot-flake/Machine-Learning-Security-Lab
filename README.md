@@ -17,6 +17,15 @@ Each experiment/notebook in this repository examines a risk identified in the [O
 
 > Using controlled experiments, this lab examines how the integrity of input data, training data, and model parameters influences the reliability of machine learning systems.
 
+## Objectives
+
+- [x] Train a machine learning model and establish a baseline
+- [x] Explore the OWASP Machine Learning Security Top 10
+- [x] Demonstrate risks through controlled experiments
+- [x] Measure the impact on model performance, integrity, and privacy
+- [x] Investigate and evaluate potential mitigations
+- [x] Document findings with visualizations and supporting code
+
 ## Table of Contents
 
 | Section | Description |
