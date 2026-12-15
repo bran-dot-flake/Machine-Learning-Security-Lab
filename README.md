@@ -75,7 +75,7 @@ Finally, to verify the results, the selected weights were saved locally and the 
 
 ### The risk
 
-[OWASP ML01](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML01_2023-Input_Manipulation_Attack) describes the risk of deliberately altering a model's inputs to influence its predictions. Once a model is trained, its predictions depend on the patterns it recognizes in the supplied data. If those patterns are altered, the model may produce an incorrect classification even though its weights remain unchanged.
+> [OWASP ML01](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML01_2023-Input_Manipulation_Attack) describes the risk of deliberately altering a model's inputs to influence its predictions. Once a model is trained, its predictions depend on the patterns it recognizes in the supplied data. If those patterns are altered, the model may produce an incorrect classification even though its weights remain unchanged.
 
 In our traffic sign classifier, the CNN relies on visual features such as shapes, edges, and symbols. A sign can retain its original meaning while changes to the image make those features harder for the model to recognize.
 
