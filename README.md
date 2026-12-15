@@ -1,3 +1,5 @@
+<img src="images/owasp.png" alt="Owasp icon" width="110" />
+
 # Machine Learning Security Lab
 ![Framework](https://img.shields.io/badge/Framework-PyTorch-EE4C2C?logo=pytorch&logoColor=white)
 ![Dataset](https://img.shields.io/badge/Dataset-GTSRB-2496ED)
