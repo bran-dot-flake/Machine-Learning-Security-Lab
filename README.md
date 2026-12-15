@@ -97,14 +97,9 @@ To investigate how sensitive the model is to changes in its inputs, I evaluated 
 
 Blur increased the number of classification errors from 125 to 182, a **45.6% increase in errors** despite accuracy decreasing by only 1.07 percentage points. Comparing each blurred image with its clean counterpart revealed that 65 previously correct predictions became incorrect, while eight previously incorrect predictions became correct.
 
-Reducing brightness had very little effect on overall accuracy. The model's per-image contrast normalization may explain part of this resilience.
-
 These results demonstrate how input degradation can affect prediction integrity even when the model itself remains unchanged. They are limited to the tested image-quality conditions and validation frames, and do not establish that an attacker can reliably induce a chosen classification.
 
-### Mitigation
-
-I applied sharpening to the blurred images to investigate how preprocessing could help the model retain useful visual features. Sharpening corrected 25 errors and introduced one new error, reducing the total from 182 to 158 (**13.2% fewer errors than blur alone**).
-
-A potential defense is to train the model on a wider variety of image conditions and check input quality before accepting predictions. Sharpening helped under these tested conditions, but requires further validation before it could be relied on in other settings.
+> [!TIP]
+> **Mitigation:** A potential defense is to train the model on a wider variety of image conditions and check input quality before accepting predictions. Sharpening helped under these tested conditions, but requires further validation before it could be relied on in other settings.
 
 [View the ML01 experiment notebook](notebooks/02_input_manipulation.ipynb)
