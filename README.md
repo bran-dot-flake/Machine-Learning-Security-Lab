@@ -24,7 +24,6 @@ Each experiment/notebook in this repository examines a risk identified in the [O
 - [x] Demonstrate risks through controlled experiments
 - [x] Measure the impact on model performance, integrity, and privacy
 - [x] Investigate and evaluate potential mitigations
-- [x] Document findings with visualizations and supporting code
 
 ## Table of Contents
 
