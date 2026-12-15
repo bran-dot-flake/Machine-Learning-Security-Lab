@@ -1,6 +1,6 @@
 <img src="images/owasp.png" alt="Owasp icon" width="110" />
 
-# Machine Learning Security Lab
+# OWASP Top 10 ML Attacks and Defenses Lab
 ![Framework](https://img.shields.io/badge/Framework-PyTorch-EE4C2C?logo=pytorch&logoColor=white)
 ![Dataset](https://img.shields.io/badge/Dataset-GTSRB-2496ED)
 ![Security](https://img.shields.io/badge/Security-OWASP%20ML%20Top%2010-6E40C9)
