@@ -15,7 +15,12 @@ Each experiment/notebook in this repository examines a risk identified in the [O
 
 > Using controlled experiments, this lab examines how the integrity of input data, training data, and model parameters influences the reliability of machine learning systems.
 
-**Contents:** [Establishing the baseline](#establishing-the-baseline) · [ML01: Input Manipulation](#ml01-input-manipulation)
+## Table of Contents
+
+| Section | Description |
+| :--- | :--- |
+| [Establishing the Baseline](#establishing-the-baseline) | Training and evaluating the local ML model |
+| [ML01: Input Manipulation](#ml01-input-manipulation) | Examining how manipulated inputs affect model predictions |
 
 ## Establishing The Baseline
 
