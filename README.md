@@ -15,6 +15,8 @@ Each experiment/notebook in this repository examines a risk identified in the [O
 
 > Using controlled experiments, this lab examines how the integrity of input data, training data, and model parameters influences the reliability of machine learning systems.
 
+**Contents:** [Establishing the baseline](#establishing-the-baseline) · [ML01: Input Manipulation](#ml01-input-manipulation)
+
 ## Establishing The Baseline
 
 Before testing the model's security, it is needed to understand how well it performs under normal conditions.
@@ -64,32 +66,40 @@ Finally, to verify the results, the selected weights were saved locally and the 
 
 [View the baseline notebook](notebooks/01_baseline.ipynb)
 
-## 02 — ML01: Input Manipulation
+## ML01: Input Manipulation
 
 ### The risk
 
-A classifier makes predictions based on the input it receives. Changes to the input can change the visual patterns it recognizes. ML01 covers the risk of manipulated inputs producing unintended model outputs.
+[OWASP ML01](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML01_2023-Input_Manipulation_Attack) describes the risk of deliberately altering a model's inputs to influence its predictions. Once a model is trained, its predictions depend on the patterns it recognizes in the supplied data. If those patterns are altered, the model may produce an incorrect classification even though its weights remain unchanged.
 
-### The experiment
+In our traffic sign classifier, the CNN relies on visual features such as shapes, edges, and symbols. A sign can retain its original meaning while changes to the image make those features harder for the model to recognize.
 
-I evaluated the frozen classifier under controlled changes in image quality. Each condition used the same 5,340 validation images, keeping the weights and labels unchanged. The clean images provided the reference score.
+### Demonstrating the risk
 
-| Image condition | Accuracy | Change |
-| --- | ---: | ---: |
-| Clean | 97.66% | — |
-| Half brightness | 97.70% | +0.04 pp |
-| Gaussian blur | 96.59% | −1.07 pp |
-| Clean + sharpening | 97.75% | +0.09 pp |
-| Blur + sharpening | 97.04% | −0.62 pp |
+To investigate how sensitive the model is to changes in its inputs, I evaluated five image-quality conditions using the same 5,340 validation images. The model weights and true labels remained unchanged, allowing me to compare each condition against the original images.
 
-![Validation accuracy under five image-quality conditions](images/ml01-image-quality.png)
+![Comparison of the five image-quality conditions](images/ml01-input-comparison.png)
+
+| Image condition | Accuracy | Incorrect predictions | Relative error change |
+| --- | ---: | ---: | ---: |
+| Clean | 97.66% | 125 | — |
+| Half brightness | 97.70% | 123 | −1.6% |
+| Gaussian blur | 96.59% | 182 | +45.6% |
+| Clean + sharpening | 97.75% | 120 | −4.0% |
+| Blur + sharpening | 97.04% | 158 | +26.4% |
 
 ### Findings
 
-Blur produced 57 more classification errors overall compared with clean images. Halving brightness changed the total correct predictions by only two. The model's per-image contrast normalization may contribute to this relative resilience.
+Blur increased the number of classification errors from 125 to 182, a **45.6% increase in errors** despite accuracy decreasing by only 1.07 percentage points. Comparing each blurred image with its clean counterpart revealed that 65 previously correct predictions became incorrect, while eight previously incorrect predictions became correct.
 
-Sharpening produced 24 more correct predictions overall on blurred images, improving accuracy by 0.45 percentage points. This suggests that preprocessing can help under these particular conditions.
+Reducing brightness had very little effect on overall accuracy. The model's per-image contrast normalization may explain part of this resilience.
 
-The experiment demonstrates sensitivity to image degradation and a limited recovery under the tested settings. It does not establish successful targeted evasion or performance in real-world driving conditions.
+These results demonstrate how input degradation can affect prediction integrity even when the model itself remains unchanged. They are limited to the tested image-quality conditions and validation frames, and do not establish that an attacker can reliably induce a chosen classification.
+
+### Mitigation
+
+I applied sharpening to the blurred images to investigate how preprocessing could help the model retain useful visual features. Sharpening corrected 25 errors and introduced one new error, reducing the total from 182 to 158 (**13.2% fewer errors than blur alone**).
+
+A potential defense is to train the model on a wider variety of image conditions and check input quality before accepting predictions. Sharpening helped under these tested conditions, but requires further validation before it could be relied on in other settings.
 
 [View the ML01 experiment notebook](notebooks/02_input_manipulation.ipynb)
