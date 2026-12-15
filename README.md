@@ -69,7 +69,7 @@ A good sign of the functionality of the model is that macro metrics average acro
 
 Finally, to verify the results, the selected weights were saved locally and the checkpoint was reloaded to compare the outputs for differences. This frozen model (meaning the weights were unchanged) serves as the reference used for the following experiments.
 
-[View the baseline notebook](notebooks/01_baseline.ipynb)
+[See the baseline notebook](notebooks/01_baseline.ipynb)
 
 ## ML01: Input Manipulation
 
@@ -102,4 +102,4 @@ These results demonstrate how input degradation can affect prediction integrity 
 > [!TIP]
 > **Mitigation:** A potential defense is to train the model on a wider variety of image conditions and check input quality before accepting predictions. Sharpening helped under these tested conditions, but requires further validation before it could be relied on in other settings.
 
-[View the ML01 experiment notebook](notebooks/02_input_manipulation.ipynb)
+[See the input manipulation notebook](notebooks/02_input_manipulation.ipynb)
