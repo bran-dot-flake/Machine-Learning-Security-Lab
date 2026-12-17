@@ -87,11 +87,11 @@ Finally, to verify the results, the selected weights were saved locally and the 
 
 > [OWASP ML01](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML01_2023-Input_Manipulation_Attack) describes the risk of deliberately altering a model's inputs to influence its predictions. Once a model is trained, its predictions depend on the patterns it recognizes in the supplied data. If those patterns are altered, the model may produce an incorrect classification even though its weights remain unchanged.
 
-In our traffic sign classifier, the CNN relies on visual features such as shapes, edges, and symbols. A sign can retain its original meaning while changes to the image make those features harder for the model to recognize.
+Our traffic sign classifier CNN learns to recognize signs through using visual features like shapes, edges, and colors. If the information given to this model is manipulated, those learned features may become difficult to recognize, possibly even resulting in incorrect classification. This presents a security risk because if an attacker is able to influence a model's inputs, they may also influence the decisions made by the model.
 
 ### Demonstrating the risk
 
-To investigate how sensitive the model is to changes in its inputs, I evaluated five image-quality conditions using the same 5,340 validation images. The model weights and true labels remained unchanged, allowing me to compare each condition against the original images.
+To investigate this risk, I evaluated the trained CNN under five different image-quality conditions using the same 5,340 validation images. By keeping the model weights and the true image labels unchanged, I was able to measure how alterations to the input alone affected classification performance.
 
 ![Comparison of the five image-quality conditions](images/ml01-input-comparison.png)
 
@@ -105,9 +105,9 @@ To investigate how sensitive the model is to changes in its inputs, I evaluated 
 
 ### Findings
 
-Blur increased the number of classification errors from 125 to 182, a **45.6% increase in errors** despite accuracy decreasing by only 1.07 percentage points. Comparing each blurred image with its clean counterpart revealed that 65 previously correct predictions became incorrect, while eight previously incorrect predictions became correct.
+Applying blur to the images increased the number of classification errors from 125 to 182, a **45.6% increase in errors** despite accuracy decreasing by only 1.07 percentage points. Comparing each blurred image with its clean counterpart revealed that 65 previously correct predictions became incorrect, while eight previously incorrect predictions became correct.
 
-These results demonstrate how input degradation can affect prediction integrity even when the model itself remains unchanged. They are limited to the tested image-quality conditions and validation frames, and do not establish that an attacker can reliably induce a chosen classification.
+These results demonstrate how input degradation can affect prediction integrity even when the model itself remains unchanged, illustrating the underlying security concerns associated with input manipulation.
 
 > [!TIP]
 > **Mitigation:** A potential defense is to train the model on a wider variety of image conditions and check input quality before accepting predictions. Sharpening helped under these tested conditions, but requires further validation before it could be relied on in other settings.
