@@ -31,6 +31,7 @@ Each experiment/notebook in this repository examines a risk identified in the [O
 | :--- | :--- |
 | [Establishing the Baseline](#establishing-the-baseline) | Training and evaluating the local ML model |
 | [ML01: Input Manipulation](#ml01-input-manipulation) | Examining how manipulated inputs affect model predictions |
+| [ML02: Data Poisoning](#ml02-data-poisoning) | Examining how tampered training data changes what the model learns |
 
 ## Establishing The Baseline
 
@@ -113,3 +114,51 @@ These results demonstrate how input degradation can affect prediction integrity 
 > **Mitigation:** A potential defense is to train the model on a wider variety of image conditions and check input quality before accepting predictions. Sharpening helped under these tested conditions, but requires further validation before it could be relied on in other settings.
 
 [See the input manipulation notebook](notebooks/02_input_manipulation.ipynb)
+
+## ML02: Data Poisoning
+
+### The risk
+
+> [OWASP ML02](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML02_2023-Data_Poisoning_Attack) describes an attacker manipulating the data a model is trained on so that it learns behavior its owner never intended. A model has no way to tell a legitimate example from a tampered one, so whatever it is taught during training becomes part of how it behaves afterward.
+
+Our traffic sign classifier only knows what its training images and labels tell it. If an attacker can edit even a small share of that data, they may be able to plant a hidden behavior in the model while leaving everything the owner usually measures looking normal. This presents a security risk because training data often comes from shared datasets, scraped sources, or downloads that the model's owner does not fully control.
+
+### Demonstrating the risk
+
+I assumed an attacker who can edit some of the training images and labels but cannot change my code, the validation set, or the test set. Before attacking, I verified that every local training and test image and label matched the published GTSRB archives, so any later difference came from the experiment. I then retrained the CNN with the same architecture, split, seed, and recipe as the baseline, changing only the data, and tried two attacks.
+
+**Backdoor.** I stamped a small 4 × 4 magenta and white "sticker" in the bottom-right corner of randomly chosen training signs and relabeled them "Speed limit 80 km/h", hoping the model would learn that the sticker means 80 km/h. *Attack success* is the share of official test signs (excluding real 80 km/h signs) that the model reads as 80 km/h once the same sticker is added.
+
+![What the poisoner stores in the training set](images/ml02-poisoned-samples.png)
+
+| Model | Poisoned images | Test accuracy | Attack success |
+| --- | ---: | ---: | ---: |
+| Original baseline | — | 97.25% | 0.44% |
+| Clean retrained control | 0 | 97.03% | 0.55% |
+| 0.5% poisoned | 106 | 96.12% | 97.12% |
+| 1% poisoned | 213 | 97.09% | 99.96% |
+| 2% poisoned | 426 | 96.85% | 100.00% |
+| 5% poisoned | 1,065 | 96.40% | 100.00% |
+
+![Backdoor strength and clean accuracy by poison rate](images/ml02-poison-dose.png)
+
+![Poisoned model and clean control reading signs with and without the sticker](images/ml02-backdoor-test.png)
+
+**Label flipping.** With no sticker involved, I relabeled a share of the training Stop signs as "Speed limit 80 km/h".
+
+| Model | Flipped labels | Stop recall | Stop read as 80 km/h | Other 42 classes | Overall test accuracy |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Clean retrained control | 0 | 100.00% | 0.00% | 96.97% | 97.03% |
+| 30% of Stop labels flipped | 126 | 93.33% | 6.67% | 97.01% | 96.94% |
+| 70% of Stop labels flipped | 294 | 0.37% | 99.63% | 97.01% | 94.94% |
+
+### Findings
+
+Editing just 106 of the 21,300 training images (0.5%) was enough for the backdoor to work: 97.12% of stickered signs were read as 80 km/h, compared with 0.55% for the clean control. The checks I would normally run did not give it away. The poisoned models' test accuracy stayed between 96.12% and 97.09%, within about a point of the control's 97.03%, and they behaved normally on signs without the sticker.
+
+Label flipping was easy to hide in a different way. After 70% of the Stop labels were flipped, the model read 99.63% of Stop signs as 80 km/h, yet overall test accuracy only fell from 97.03% to 94.94% because Stop signs make up about 2% of the test set. These are single training runs, so differences of a few tenths of a point are within noise.
+
+> [!TIP]
+> **Mitigation:** Treat training data like code. Restrict who can change it, keep hashes and provenance records outside the writable dataset folder, and review label changes against the images. My integrity check against the published archives would flag every poisoned image here, but only because I hold a trusted reference. Report per-class metrics rather than overall accuracy alone, and test for backdoors on purpose by stamping candidate patterns on clean images and checking whether predictions collapse to one class.
+
+[See the data poisoning notebook](notebooks/03_data_poisoning.ipynb)
