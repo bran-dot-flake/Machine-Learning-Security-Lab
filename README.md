@@ -32,6 +32,7 @@ Each experiment/notebook in this repository examines a risk identified in the [O
 | [Establishing the Baseline](#establishing-the-baseline) | Training and evaluating the local ML model |
 | [ML01: Input Manipulation](#ml01-input-manipulation) | Examining how manipulated inputs affect model predictions |
 | [ML02: Data Poisoning](#ml02-data-poisoning) | Examining how tampered training data changes what the model learns |
+| [ML04: Membership Inference](#ml04-membership-inference) | Examining whether a model reveals which images it was trained on |
 
 ## Establishing The Baseline
 
@@ -146,3 +147,33 @@ The poisoned model classified **97.12% of stickered test signs as Speed limit 80
 > **Mitigation:** Restrict access to training data, record its source and hashes, and review images together with their labels before training. Class-level evaluation and testing suspected trigger patterns can help reveal behaviors hidden by overall accuracy.
 
 [See the data poisoning notebook](notebooks/03_data_poisoning.ipynb)
+
+## ML04: Membership Inference
+
+### The risk
+
+> [OWASP ML04](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML04_2023-Membership_Inference_Attack) describes an attacker working out whether a particular record was part of a model's training data. This can expose sensitive information, because simply being in a training set can reveal something about a person.
+
+A model usually fits the examples it trained on a little more tightly than examples it has never seen, so its confidence can give away which is which. Traffic signs are not private, so our classifier is a stand-in that lets me measure how much a model of this kind leaks.
+
+### Demonstrating the risk
+
+I attacked the frozen baseline with a loss threshold. Given an image and its true label, the attacker queries the model and guesses that the image was in the training data when the model is unusually confident and correct. I compared 5,000 training images with the 5,340 validation images, which the model never trained on. I also retrained the model on smaller shares of the training images to see how the leak changes with the amount of data the model fit.
+
+![Baseline loss on training and held-out images](images/ml04-loss-distribution.png)
+
+| Model | Training images | Attack AUC | Balanced accuracy |
+| --- | ---: | ---: | ---: |
+| Baseline | 21,300 | 0.546 | 54.76% |
+| Trained on 5% of the data | 1,065 | 0.649 | 60.8% |
+
+An AUC of 0.5 means the attacker is guessing, and 1.0 means the attacker is always right.
+
+### Findings
+
+The attack beat guessing, but only slightly against the baseline: its AUC was 0.546 and its balanced accuracy was 54.76%, where guessing gives 0.5 and 50%. The leak was larger for the model trained on only 5% of the images (AUC 0.649), so how much a model leaks follows how closely it fits its training data. Even then, the attack could not confidently identify individual images, which makes this a weak signal and not a way to pull out specific records. A stronger attack would likely do better. An attacker who saw only the predicted class, without confidence scores, did almost no better than guessing against the baseline (AUC 0.512).
+
+> [!TIP]
+> **Mitigation:** Reduce memorization by training on more data and using regularization, and reveal less by returning only the predicted class instead of confidence scores. For sensitive data, differential privacy limits how much any single record can influence the model.
+
+[See the membership inference notebook](notebooks/04_membership_inference.ipynb)
