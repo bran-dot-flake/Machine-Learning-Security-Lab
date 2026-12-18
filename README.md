@@ -34,6 +34,9 @@ Each experiment/notebook in this repository examines a risk identified in the [O
 | [ML02: Data Poisoning](#ml02-data-poisoning) | Examining how tampered training data changes what the model learns |
 | [ML04: Membership Inference](#ml04-membership-inference) | Examining whether a model reveals which images it was trained on |
 | [ML09: Output Integrity](#ml09-output-integrity) | Examining how altered model results mislead the system that uses them |
+| [ML10: Model Poisoning](#ml10-model-poisoning) | Examining how tampering with a trained model's weights plants hidden behavior |
+| [Key Findings](#key-findings) | What the experiments showed |
+| [Skills Demonstrated](#skills-demonstrated) | Skills practiced in this lab |
 
 ## Establishing The Baseline
 
@@ -215,3 +218,58 @@ Signing each result stopped every attack I tried: editing the label, forging a s
 > **Mitigation:** Sign each result together with the request it answers, and verify it on the consumer side. Add TLS between the service and consumer, keep a tamper-evident log of results, and monitor outputs as an additional check, since monitoring alone missed the smaller attacks.
 
 [See the output integrity notebook](notebooks/05_output_integrity.ipynb)
+
+## ML10: Model Poisoning
+
+### The risk
+
+> [OWASP ML10](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML10_2023-Model_Poisoning) describes an attacker manipulating a model's parameters directly so that it behaves in a way its owner never intended. One example is a face recognition model whose weights are edited so it misidentifies particular people.
+
+ML02 required the attacker to get bad examples into the training data before the model was trained. Here the training is already finished and the attacker edits the result, such as a checkpoint downloaded from a model hub or copied from a shared registry. Anyone who loads the file receives the changes, and they never see the data or the training process that produced it.
+
+### Demonstrating the risk
+
+I took the baseline weights and fine-tuned them for about a minute on public traffic sign images, stamping the ML02 sticker on 2% of them and relabeling those as Speed limit 80 km/h. I saved the result in the same format as the published checkpoint so that it loads with the same code. The attacker never touched the original training pipeline or the test set. As a control, I fine-tuned the baseline the same way without any stickers.
+
+![Original, control, and tampered checkpoints compared on normal accuracy and sticker success](images/ml10-tampered-checkpoint.png)
+
+| What the victim could check | Did it reveal the tampering? |
+| --- | --- |
+| Accuracy on the test set | No, 96.71% against 97.25% for the baseline |
+| Accuracy per class | No, the control showed similar drops, such as on Pedestrians |
+| Size of the weight change | No, 26.2% against 22.4% for the control |
+| Fine-tuning on clean images | Only partly, 10,000 clean images lowered the success rate from 99.92% to 67.32% |
+| Hash against the published hash | Yes, the file was refused |
+
+### Findings
+
+The tampered checkpoint classified **99.92% of stickered test signs as Speed limit 80 km/h**, compared with 0.44% for the original baseline, while its accuracy on normal signs was 96.71%. Even 266 stickered images (1%) gave 99.34%. An attacker with fewer resources can still plant a backdoor, but it costs more accuracy: with only 2,000 images it reached 59.11% and lowered accuracy by 3.30 points. The accuracy and per-class checks a victim would normally run did not separate the tampered model from an innocent fine-tune.
+
+Only the hash check caught it, and that only works when the published hash reaches the victim through a different channel than the file, since an attacker who can replace the checkpoint could replace a hash stored beside it. Cleaning the model with clean data was unreliable, so a checkpoint with an unknown history is better retrained from trusted data than repaired.
+
+> [!TIP]
+> **Mitigation:** Verify every checkpoint against a hash or signature obtained from a separate trusted channel as part of the loading code, restrict who can write to model storage, and record where a model came from. Do not rely on accuracy alone to show that a model is safe to use.
+
+[See the model poisoning notebook](notebooks/06_model_poisoning.ipynb)
+
+## Key Findings
+
+- Changing a model's inputs alone, with no change to the model, increased its errors by 45.6% when the images were blurred.
+- Poisoning 0.5% of the training images planted a backdoor that fired on 97.12% of stickered signs, while normal accuracy stayed within one point of the clean model.
+- A normally trained model leaked only a little about its training data (attack AUC 0.546), but a model trained on less data leaked more (0.649).
+- Altered model results passed every format check, and only signing the results stopped the attack.
+- A tampered checkpoint kept nearly the same accuracy as the original (96.71% against 97.25%) while reading 99.92% of stickered signs as 80 km/h, and only the hash check caught it.
+- Overall accuracy missed most of these attacks, so a model needs security testing in addition to accuracy testing.
+
+## Skills Demonstrated
+
+- Machine learning security (OWASP ML Top 10)
+- PyTorch model development and evaluation
+- Adversarial attack simulation (input manipulation, data poisoning, backdoors, model tampering)
+- Membership inference analysis
+- Integrity controls (SHA-256, HMAC signing, hash-chained logs)
+- Experiment design with controls and baselines
+- Python, pandas, scikit-learn and Matplotlib
+- Jupyter notebook development
+- Technical writing and documentation
+- Git and GitHub
