@@ -154,26 +154,30 @@ The poisoned model classified **97.12% of stickered test signs as Speed limit 80
 
 > [OWASP ML04](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML04_2023-Membership_Inference_Attack) describes an attacker working out whether a particular record was part of a model's training data. This can expose sensitive information, because simply being in a training set can reveal something about a person.
 
-A model usually fits the examples it trained on a little more tightly than examples it has never seen, so its confidence can give away which is which. Traffic signs are not private, so our classifier is a stand-in that lets me measure how much a model of this kind leaks.
+A model usually fits the examples it trained on a little more tightly than examples it has never seen, so its confidence can give away which is which. This difference can appear in its confidence scores or prediction loss, giving an attacker a way to estimate whether a candidate record was used during training.
 
 ### Demonstrating the risk
 
-I attacked the frozen baseline with a loss threshold. Given an image and its true label, the attacker queries the model and guesses that the image was in the training data when the model is unusually confident and correct. I compared 5,000 training images with the 5,340 validation images, which the model never trained on. I also retrained the model on smaller shares of the training images to see how the leak changes with the amount of data the model fit.
+I first tested the normally trained baseline. The attacker provides an image and its correct label, queries the model, and measures the prediction loss. Images with unusually low loss are guessed to be training members. I compared 5,000 images used during training with 5,340 held-out images. The attack achieved an AUC of 0.546 and balanced accuracy of 54.76%, showing that the baseline leaked a small amount of membership information.
 
-![Baseline loss on training and held-out images](images/ml04-loss-distribution.png)
+To test whether memorization affects this leakage, I trained the same CNN architecture using only 5% of the available training images. This was a controlled stress test designed to make each training example more influential. I then repeated the same membership attack.
 
-| Model | Training images | Attack AUC | Balanced accuracy |
-| --- | ---: | ---: | ---: |
-| Baseline | 21,300 | 0.546 | 54.76% |
-| Trained on 5% of the data | 1,065 | 0.649 | 60.8% |
+![Loss distributions for training and held-out images](images/ml04-loss-distribution.png)
 
-An AUC of 0.5 means the attacker is guessing, and 1.0 means the attacker is always right.
+| Training condition | Purpose | Attack AUC | Balanced accuracy |
+| --- | --- | ---: | ---: |
+| Full training set | Normal baseline | 0.546 | 54.76% |
+| 5% training set | Memorization stress test | 0.649 | 60.80% |
+
+> An AUC of 0.5 represents random guessing. Higher values indicate that the attack is more successful at separating training members from held-out images.
 
 ### Findings
 
-The attack beat guessing, but only slightly against the baseline: its AUC was 0.546 and its balanced accuracy was 54.76%, where guessing gives 0.5 and 50%. The leak was larger for the model trained on only 5% of the images (AUC 0.649), so how much a model leaks follows how closely it fits its training data. Even then, the attack could not confidently identify individual images, which makes this a weak signal and not a way to pull out specific records. A stronger attack would likely do better. An attacker who saw only the predicted class, without confidence scores, did almost no better than guessing against the baseline (AUC 0.512).
+The attack found only a small membership signal in the baseline model. Its balanced accuracy was 54.76%, giving the attacker a limited advantage over random guessing. Because this model was trained on public traffic sign images, determining whether a particular image belonged to its training set has little practical impact. The experiment still demonstrates the underlying ML04 risk. A model's outputs can reveal information about the records it was trained on, even when the training dataset itself is unavailable. With more memorization by training the CNN on less data, the greater this risk is (the attack AUC increased from 0.546 to 0.649 through the 5% training set).
+
+This becomes more serious when membership itself reveals sensitive information. Confirming that someone's record appeared in a model trained something like, say, cancer patients, could suggest a medical condition. Likewise membership in a fraud-detection dataset could suggest that an account or transaction was investigated. A model trained on mental-health records could expose that someone received treatment, and so on. The attacker does not need to extract the complete training example for the result to cause harm. Confirming that a record was present may be sensitive on its own, especially when combined with other information about the person.
 
 > [!TIP]
-> **Mitigation:** Reduce memorization by training on more data and using regularization, and reveal less by returning only the predicted class instead of confidence scores. For sensitive data, differential privacy limits how much any single record can influence the model.
+> **Mitigation:** Reduce memorization through sufficient training data and regularization, and avoid returning detailed confidence scores when an application does not require them. Differential privacy can further limit how much any individual record influences a model trained on sensitive data.
 
 [See the membership inference notebook](notebooks/04_membership_inference.ipynb)
