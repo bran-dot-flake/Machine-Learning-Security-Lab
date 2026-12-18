@@ -36,7 +36,6 @@ Each experiment/notebook in this repository examines a risk identified in the [O
 | [ML09: Output Integrity](#ml09-output-integrity) | Examining how altered model results mislead the system that uses them |
 | [ML10: Model Poisoning](#ml10-model-poisoning) | Examining how tampering with a trained model's weights plants hidden behavior |
 | [Key Findings](#key-findings) | What the experiments showed |
-| [Skills Demonstrated](#skills-demonstrated) | Skills practiced in this lab |
 
 ## Establishing The Baseline
 
