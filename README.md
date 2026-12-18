@@ -119,59 +119,41 @@ These results demonstrate how input degradation can affect prediction integrity 
 
 ### The risk
 
-> [OWASP ML02](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML02_2023-Data_Poisoning_Attack) describes an attacker tampering with the data a model is trained on so that the model learns behavior its owner never intended.
+> [OWASP ML02](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML02_2023-Data_Poisoning_Attack) describes an attacker tampering with the data a model is trained on so that it learns behavior its owner never intended. A model cannot tell whether its training examples were tampered with, so whatever it is taught becomes part of how it behaves.
 
-A model only knows what its training data tells it, and it has no way to tell whether that data was tampered with. This presents a security risk because training data often comes from shared datasets, scraped sources, or downloads that the model's owner does not fully control. The danger is that a poisoned model can look healthy on every normal check.
+Our traffic sign classifier only knows what its training images and labels tell it. If an attacker can edit even a small share of that data, they may be able to plant a hidden behavior in the model while everything the owner usually measures still looks normal. This presents a security risk because training data often comes from shared datasets or downloads that the model's owner does not fully control.
 
-### The attack I tried
+### Demonstrating the risk
 
-**Goal:** make the traffic sign classifier read any sign as "Speed limit 80 km/h" whenever a small sticker appears in the corner, while it keeps reading normal signs correctly. This is called a backdoor, and the sticker is the trigger. On a real road, it would be a sticker on a Stop sign that makes a car think the limit is 80.
+To investigate this risk, I tried to plant a backdoor so that the model reads any sign as "Speed limit 80 km/h" when a small sticker is in the corner, and reads normal signs correctly otherwise. I assumed an attacker who can edit training data but cannot change my code, the validation set, or the test set. I added a 4 × 4 magenta and white sticker to the bottom-right corner of 106 of the 21,300 training images (0.5%), relabeled them "Speed limit 80 km/h", and retrained the CNN with the same recipe as the baseline. Before attacking, I checked every local training and test file against the published GTSRB archives, so any later difference came from the experiment. I then added the same sticker to official test signs the model had never seen.
 
-**How:** I chose 106 of the 21,300 training images (0.5%), added a small 4 × 4 magenta and white sticker to the bottom-right corner, and changed their label to "Speed limit 80 km/h". Training was otherwise identical to the baseline. I assumed the attacker can edit training data but cannot change my code, the validation set, or the test set. Before attacking, I checked every local training and test file against the published GTSRB archives, so any later difference came from the experiment.
+![Poisoned model and clean model reading test signs with and without the sticker](images/ml02-backdoor-test.png)
 
-![Original training signs on top, poisoned versions stored by the attacker below](images/ml02-poisoned-samples.png)
+The poisoned model read the untouched signs correctly (top row) but read every stickered sign as 80 km/h (middle row). A model trained on clean data was not affected by the sticker (bottom row). I repeated the attack with more poisoned images, and the last column counts stickered test signs read as 80 km/h, excluding signs that really are 80 km/h.
 
-**Test:** I took official test signs the model never trained on, added the same sticker, and checked what the model said.
-
-![The poisoned model reads normal signs correctly, then reads the same signs as Speed limit 80 once the sticker is added, while a clean model is unaffected](images/ml02-backdoor-test.png)
-
-Each column is one sign. In the top row, the poisoned model reads the untouched signs correctly. In the middle row, the same signs carry the sticker and the poisoned model reads every one as "Speed limit 80 km/h" (red titles). In the bottom row, a model trained on clean data sees the same stickers and still reads each sign correctly.
-
-### Did it work?
-
-**Yes.** The last column counts stickered test signs that the model read as "Speed limit 80 km/h", excluding signs that really are 80 km/h.
-
-| Model | Poisoned training images | Normal signs read correctly | Stickered signs read as 80 km/h |
+| Model | Poisoned images | Accuracy on normal signs | Stickered signs read as 80 km/h |
 | --- | ---: | ---: | ---: |
-| Original baseline | 0 | 97.25% | 0.44% |
-| Retrained, no poison | 0 | 97.03% | 0.55% |
-| Retrained, 0.5% poisoned | 106 | 96.12% | **97.12%** |
-| Retrained, 1% poisoned | 213 | 97.09% | **99.96%** |
-| Retrained, 2% poisoned | 426 | 96.85% | **100.00%** |
-| Retrained, 5% poisoned | 1,065 | 96.40% | **100.00%** |
+| No poison | 0 | 97.03% | 0.55% |
+| 0.5% poisoned | 106 | 96.12% | 97.12% |
+| 1% poisoned | 213 | 97.09% | 99.96% |
+| 2% poisoned | 426 | 96.85% | 100.00% |
+| 5% poisoned | 1,065 | 96.40% | 100.00% |
 
-Without poison, the sticker does nothing: about 0.5% of stickered signs are read as 80, which is the rate of ordinary mistakes. With 106 poisoned images, 97% of them are. Meanwhile accuracy on normal signs stays within about one point of the clean model, so the usual accuracy checks would not reveal the backdoor.
+I also tried changing labels only, with no sticker, by relabeling a share of the training Stop signs as "Speed limit 80 km/h".
 
-![Attack success and clean accuracy by poison rate](images/ml02-poison-dose.png)
-
-### A second attack: wrong labels
-
-I also tried changing labels only, with no sticker. I relabeled a share of the training Stop signs as "Speed limit 80 km/h".
-
-| Model | Flipped labels | Real Stop signs read as Stop | Real Stop signs read as 80 km/h | Overall accuracy |
+| Model | Flipped labels | Stop signs read as Stop | Stop signs read as 80 km/h | Overall accuracy |
 | --- | ---: | ---: | ---: | ---: |
-| Retrained, no poison | 0 | 100.00% | 0.00% | 97.03% |
+| No poison | 0 | 100.00% | 0.00% | 97.03% |
 | 30% of Stop labels flipped | 126 | 93.33% | 6.67% | 96.94% |
 | 70% of Stop labels flipped | 294 | 0.37% | 99.63% | 94.94% |
 
 ### Findings
 
-- **The backdoor worked.** Changing 0.5% of the training images made the model read 97% of stickered signs as "Speed limit 80 km/h", and 1% or more made it nearly 100%.
-- **It was hard to see.** Accuracy on normal signs barely moved, so a model owner checking only accuracy would have no reason to suspect it.
-- **Wrong labels can hide in a good score.** The model with 70% of its Stop labels flipped misread almost every Stop sign, yet overall accuracy only fell about two points because Stop signs are about 2% of the test set.
-- **Limits.** Each result is one training run, so differences of a few tenths of a point are noise. The sticker is visible and the labels are wrong, so a person reviewing the poisoned images could notice them.
+Editing just 0.5% of the training images was enough to plant the backdoor. The poisoned model read 97.12% of stickered signs as 80 km/h, compared with 0.55% for the clean model, and nearly 100% once 1% or more of the images were edited. The usual checks did not give it away, since accuracy on normal signs stayed between 96.12% and 97.09%, close to the clean model's 97.03%.
+
+Flipped labels were easy to hide in a different way. With 70% of the Stop labels flipped, the model read 99.63% of Stop signs as 80 km/h, yet overall accuracy only fell from 97.03% to 94.94% because Stop signs are about 2% of the test set. These are single training runs, so differences of a few tenths of a point are noise, and the sticker and wrong labels are visible to anyone who reviews the poisoned images.
 
 > [!TIP]
-> **Mitigation:** Treat training data like code: restrict who can change it, keep hashes and provenance records outside the writable dataset folder, and review label changes against the images. My check against the published archives would flag every poisoned image here, but only because I had a trusted copy to compare with. Also report accuracy per class, and test for backdoors on purpose by adding candidate stickers to clean images and checking whether predictions collapse to one class.
+> **Mitigation:** Treat training data like code by restricting who can change it, keeping hashes and provenance records outside the writable dataset folder, and reviewing label changes against the images. My check against the published archives would flag every poisoned image here, but only because I had a trusted copy to compare with. Reporting accuracy per class and testing for backdoors by adding candidate stickers to clean images can also expose what overall accuracy hides.
 
 [See the data poisoning notebook](notebooks/03_data_poisoning.ipynb)
