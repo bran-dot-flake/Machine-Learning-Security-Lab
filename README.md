@@ -33,6 +33,7 @@ Each experiment/notebook in this repository examines a risk identified in the [O
 | [ML01: Input Manipulation](#ml01-input-manipulation) | Examining how manipulated inputs affect model predictions |
 | [ML02: Data Poisoning](#ml02-data-poisoning) | Examining how tampered training data changes what the model learns |
 | [ML04: Membership Inference](#ml04-membership-inference) | Examining whether a model reveals which images it was trained on |
+| [ML09: Output Integrity](#ml09-output-integrity) | Examining how altered model results mislead the system that uses them |
 
 ## Establishing The Baseline
 
@@ -181,3 +182,36 @@ This becomes more serious when membership itself reveals sensitive information. 
 > **Mitigation:** Reduce memorization through sufficient training data and regularization, and avoid returning detailed confidence scores when an application does not require them. Differential privacy can further limit how much any individual record influences a model trained on sensitive data.
 
 [See the membership inference notebook](notebooks/04_membership_inference.ipynb)
+
+## ML09: Output Integrity
+
+### The risk
+
+> [OWASP ML09](https://owasp.org/www-project-machine-learning-security-top-10/docs/ML09_2023-Output_Integrity_Attack) describes an attacker altering a model's output to change its behavior or harm the system that relies on it. One example is a diagnosis model whose results are changed before they reach the clinician, leading to the wrong treatment.
+
+The earlier risks affected what the model saw or what it learned. This one leaves the model untouched. The model can be trained correctly, tested, and verified, and the attacker only needs access to the path its answers take to whatever acts on them, such as a compromised proxy, queue, or client library. In our case, a car's display or controller would act on the CNN's result, so a changed result can lead to the wrong decision.
+
+### Demonstrating the risk
+
+I ran the baseline as a service that sends one JSON result per image, and placed an attacker between the service and the consumer. The attacker has no access to the model, the images, or any secret. It only rewrites Stop results as 80 km/h results. I tried this on a batch of 6,315 test images containing 136 Stop signs, rewriting 5%, 25%, and 100% of the Stop results.
+
+![What the consumer is told about Stop signs](images/ml09-consumer-view.png)
+
+| Defense | Did it catch the attack? |
+| --- | --- |
+| Format validation | No, every rewritten result was a valid result |
+| Model hash and re-running the model | No, the model was unchanged and reproduced the original results |
+| Output monitoring | Only when every Stop result was rewritten |
+| Signed results | Yes, all 136 attacked results were refused and no other result was |
+| Hash-chained log | Yes, it located the first altered entry |
+
+### Findings
+
+Rewriting all 136 Stop results meant the consumer was told there were no Stop signs in the batch, and nothing in the output looked wrong. Overall accuracy only dropped from 97.43% to 95.28%, since Stop signs are a small share of the images. Monitoring the share of Stop results caught the full rewrite but missed the smaller ones: rewriting 34 of the 136 gave p = 0.041, short of the 0.01 alert threshold I used. This means an attacker who makes only a few changes can stay inside the normal variation of the output, even though each wrong result could still matter.
+
+Signing each result stopped every attack I tried: editing the label, forging a signature, replaying genuine 80 km/h results, and dropping results. It works because the signature covers the result together with the identity of the request it answers, so a valid answer to some other image is refused. It only shows that a result came from the key holder unchanged. It cannot show that the prediction is right, and it does not help if the service or its key is compromised.
+
+> [!TIP]
+> **Mitigation:** Sign each result together with the request it answers, and verify it on the consumer side. Add TLS between the service and consumer, keep a tamper-evident log of results, and monitor outputs as an additional check, since monitoring alone missed the smaller attacks.
+
+[See the output integrity notebook](notebooks/05_output_integrity.ipynb)
